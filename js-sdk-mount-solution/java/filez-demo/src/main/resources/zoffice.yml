@@ -18,6 +18,7 @@ demo:
   context: '${DEMO_CONTEXT:/v2/context}'      # Business system request path
   repoId: '${DEMO_REPO_ID:3rd-party}'         # Business system application ID
   token-name: '${DEMO_TOKEN_NAME:zdocs_access_token}' # Business system authentication token name, configurable in management console
+  filez-sass-secret: '${FILEZ_SASS_SECRET:}' # Secret used as header `filez-sass-secret` when requesting ZOffice URL
   admin:          # Default login user configuration, unrelated to integration
     uname: admin
     pwd: zOffice

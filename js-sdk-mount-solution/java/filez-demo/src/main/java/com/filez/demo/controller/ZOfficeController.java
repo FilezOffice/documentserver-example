@@ -10,6 +10,8 @@ import java.util.Map;
 import java.util.Objects;
 
 import javax.annotation.Resource;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import javax.servlet.ServletOutputStream;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -96,12 +98,30 @@ public class ZOfficeController {
         
         Map<String, String> openConfig = new HashMap<>();
         openConfig.put("action", action);
+        String filezSassSecret = demoConfig.getFilezSassSecret();
+        if (filezSassSecret != null && !filezSassSecret.isEmpty()) {
+            String signature = calculateFilezSassSignature(demoConfig.getRepoId() + "@@" + docMeta.getId(), filezSassSecret);
+            openConfig.put("filez-sass-signature", signature);
+        }
         config.put("openConfig", openConfig);
         config.put("documentServerAddr", this.getDocumentServerAddr());
         config.put("token", this.createToken(config));
         
         model.addAttribute("config", JSON.toJSONString(config));
 	    return "/zOffice";
+    }
+    
+    private String calculateFilezSassSignature(String data, String secret) throws Exception {
+        SecretKeySpec keySpec = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        Mac sha256Hmac = Mac.getInstance("HmacSHA256");
+        sha256Hmac.init(keySpec);
+        byte[] macData = sha256Hmac.doFinal(data.getBytes(StandardCharsets.UTF_8));
+
+        StringBuilder sb = new StringBuilder(macData.length * 2);
+        for (byte b : macData) {
+            sb.append(String.format("%02x", b));
+        }
+        return sb.toString();
     }
 
     private String createToken(Map<String, Object> payloadClaims) {
