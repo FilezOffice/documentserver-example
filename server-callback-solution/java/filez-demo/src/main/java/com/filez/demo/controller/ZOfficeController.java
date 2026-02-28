@@ -35,6 +35,8 @@ import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.multipart.MultipartFile;
 
 import javax.annotation.Resource;
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
 import javax.servlet.ServletOutputStream;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -71,19 +73,41 @@ public class ZOfficeController {
                                                  @RequestParam(name = "action", defaultValue = "view") String action,
                                                  @RequestParam(defaultValue = "false") boolean isInFrame) throws Exception {
 
+        String repoId = demoConfig.getRepoId();
         URIBuilder builder = new URIBuilder().setScheme(zOfficeConfig.getSchema()).setHost(zOfficeConfig.getHost());
         if (zOfficeConfig.getPort() != 80) {
             builder.setPort(zOfficeConfig.getPort());
         }
-        builder.setPath(zOfficeConfig.getContext() + "/" + demoConfig.getRepoId() + "/" + docId + "/" + action + "/" + "content");
+        builder.setPath(zOfficeConfig.getContext() + "/" + repoId + "/" + docId + "/" + action + "/" + "content");
         builder.setParameter(demoConfig.getTokenName(), UserContext.getCurrentUserToken());
 
-        log.info("Integration complete URL: {}", builder);
-        
-        if (isInFrame) {
-	        return ResponseEntity.ok().body(String.format("/home/iframe?url=%s", URLEncoder.encode(builder.toString(), "UTF-8")));
+        String filezSassSecret = demoConfig.getFilezSassSecret();
+        if (filezSassSecret != null && !filezSassSecret.isEmpty()) {
+            String signature = calculateFilezSassSignature(repoId + "@@" + docId, filezSassSecret);
+            builder.setParameter("filez-sass-signature", signature);
         }
-	    return ResponseEntity.ok().body(builder.toString());
+
+        log.info("Integration complete URL: {}", builder);
+
+        String integrationUrl = builder.toString();
+
+        if (isInFrame) {
+            return ResponseEntity.ok().body(String.format("/home/iframe?url=%s", URLEncoder.encode(integrationUrl, "UTF-8")));
+        }
+        return ResponseEntity.ok().body(integrationUrl);
+    }
+
+    private String calculateFilezSassSignature(String data, String secret) throws Exception {
+        SecretKeySpec keySpec = new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256");
+        Mac sha256Hmac = Mac.getInstance("HmacSHA256");
+        sha256Hmac.init(keySpec);
+        byte[] macData = sha256Hmac.doFinal(data.getBytes(StandardCharsets.UTF_8));
+
+        StringBuilder sb = new StringBuilder(macData.length * 2);
+        for (byte b : macData) {
+            sb.append(String.format("%02x", b));
+        }
+        return sb.toString();
     }
 
     @Log("Document platform requests file download")
@@ -310,6 +334,12 @@ public class ZOfficeController {
         builder.addParameter("docB", docBid);
         builder.addParameter(demoConfig.getTokenName(), UserContext.getCurrentUserToken());
 
+        String filezSassSecret = demoConfig.getFilezSassSecret();
+        if (filezSassSecret != null && !filezSassSecret.isEmpty()) {
+            String signature = calculateFilezSassSignature(demoConfig.getRepoId() + "@@" + docAid + "@@" + docBid, filezSassSecret);
+            builder.setParameter("filez-sass-signature", signature);
+        }
+        
         log.info("Document comparison complete URL: {}", builder);
 
         return ResponseEntity.ok().body(builder.toString());

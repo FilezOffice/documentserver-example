@@ -27,6 +27,9 @@ public class DemoConfig {
     @ApiModelProperty(value = "Repository ID", example = "3rd-party")
     private String repoId;
 
+    @ApiModelProperty(value = "filez SaaS secret used when calling ZOffice", example = "your-secret")
+    private String filezSassSecret;
+
     @ApiModelProperty(value = "Token name", example = "zdocs_access_token")
     private String tokenName;
 
